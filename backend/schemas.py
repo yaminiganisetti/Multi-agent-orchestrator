@@ -2,7 +2,7 @@
 from pydantic import BaseModel
 from datetime import datetime
 from typing import Optional
-
+from typing import Optional, Literal
 
 # Data received from frontend
 class TaskCreate(BaseModel):
@@ -20,3 +20,11 @@ class TaskResponse(BaseModel):
 
     class Config:
         from_attributes = True
+# Data received when updating task status
+class TaskStatusUpdate(BaseModel):
+    status: Literal[
+        "pending",
+        "in_progress",
+        "completed",
+        "failed"
+    ]

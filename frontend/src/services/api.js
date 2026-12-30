@@ -1,4 +1,3 @@
-
 import axios from "axios";
 
 const API = axios.create({
@@ -8,9 +7,13 @@ const API = axios.create({
     },
 });
 
-// Check backend health
 export const checkBackend = async () => {
     const response = await API.get("/health");
+    return response.data;
+};
+
+export const getTasks = async () => {
+    const response = await API.get("/tasks/");
     return response.data;
 };
 

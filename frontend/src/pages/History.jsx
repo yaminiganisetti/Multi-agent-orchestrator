@@ -1,5 +1,5 @@
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
     Search,
     Clock3,
@@ -14,88 +14,79 @@ import {
     ListTodo,
 } from "lucide-react";
 
-const sampleTasks = [
-    {
-        id: 1,
-        name: "Tesla Company Market Research",
-        description:
-            "Research Tesla, analyze its competitors, evaluate market position and prepare a business report.",
-        status: "Completed",
-        date: "Dec 28, 2026",
-        duration: "2m 34s",
-        agents: 4,
-        agentNames: ["Research Agent", "Competitor Agent", "Market Analysis Agent", "Report Agent"],
-    },
-    {
-        id: 2,
-        name: "E-commerce Market Analysis",
-        description:
-            "Analyze the e-commerce industry, market opportunities and emerging trends.",
-        status: "Running",
-        date: "Dec 29, 2026",
-        duration: "1m 12s",
-        agents: 3,
-        agentNames: ["Research Agent", "Market Analysis Agent", "Report Agent"],
-    },
-    {
-        id: 3,
-        name: "AI Startup Business Report",
-        description:
-            "Study AI startup opportunities and prepare a business feasibility report.",
-        status: "Completed",
-        date: "Dec 27, 2026",
-        duration: "3m 08s",
-        agents: 4,
-        agentNames: ["Research Agent", "Competitor Agent", "Market Analysis Agent", "Report Agent"],
-    },
-    {
-        id: 4,
-        name: "Healthcare Industry Research",
-        description:
-            "Research healthcare technology trends and identify market opportunities.",
-        status: "Failed",
-        date: "Dec 26, 2026",
-        duration: "45s",
-        agents: 2,
-        agentNames: ["Research Agent", "Market Analysis Agent"],
-    },
-    {
-        id: 5,
-        name: "Electric Vehicle Competitor Analysis",
-        description:
-            "Compare major electric vehicle companies and their market strategies.",
-        status: "Completed",
-        date: "Dec 25, 2026",
-        duration: "2m 51s",
-        agents: 4,
-        agentNames: ["Research Agent", "Competitor Agent", "Market Analysis Agent", "Report Agent"],
-    },
-    {
-        id: 6,
-        name: "Technology Industry Report",
-        description:
-            "Prepare a report covering the latest technology industry developments.",
-        status: "Pending",
-        date: "Dec 29, 2026",
-        duration: "Not started",
-        agents: 0,
-        agentNames: [],
-    },
-];
+import { getTasks } from "../services/api";
 
 function History() {
-    const [tasks] = useState(sampleTasks);
+    const [tasks, setTasks] = useState([]);
+    const [loading, setLoading] = useState(true);
+    const [error, setError] = useState("");
+
     const [search, setSearch] = useState("");
     const [activeFilter, setActiveFilter] = useState("All");
     const [selectedTask, setSelectedTask] = useState(null);
 
     const filters = ["All", "Completed", "Running", "Failed", "Pending"];
 
+    // Fetch actual tasks from FastAPI
+    useEffect(() => {
+        const fetchTasks = async () => {
+            try {
+                setLoading(true);
+                setError("");
+
+                const data = await getTasks();
+
+                const formattedTasks = data.map((task) => {
+                    const date = task.created_at
+                        ? new Date(task.created_at)
+                        : null;
+
+                    const formattedDate =
+                        date && !isNaN(date.getTime())
+                            ? date.toLocaleDateString("en-IN", {
+                                day: "2-digit",
+                                month: "short",
+                                year: "numeric",
+                            })
+                            : "—";
+
+                    const status = (task.status || "pending").toLowerCase();
+
+                    return {
+                        id: task.id,
+                        name: task.title,
+                        description: task.description,
+                        status:
+                            status.charAt(0).toUpperCase() +
+                            status.slice(1),
+                        date: formattedDate,
+                        duration: "—",
+                        agents: 0,
+                        agentNames: [],
+                    };
+                });
+
+                setTasks(formattedTasks);
+            } catch (err) {
+                console.error("Error fetching tasks:", err);
+
+                setError(
+                    err.response?.data?.detail ||
+                    "Unable to load tasks. Please try again."
+                );
+            } finally {
+                setLoading(false);
+            }
+        };
+
+        fetchTasks();
+    }, []);
+
+    // Search and filter tasks
     const filteredTasks = useMemo(() => {
         return tasks.filter((task) => {
-            const matchesSearch = task.name
-                .toLowerCase()
-                .includes(search.toLowerCase());
+            const matchesSearch =
+                task.name.toLowerCase().includes(search.toLowerCase());
 
             const matchesFilter =
                 activeFilter === "All" || task.status === activeFilter;
@@ -104,6 +95,7 @@ function History() {
         });
     }, [tasks, search, activeFilter]);
 
+    // Task statistics
     const completedCount = tasks.filter(
         (task) => task.status === "Completed"
     ).length;
@@ -120,10 +112,13 @@ function History() {
         switch (status) {
             case "Completed":
                 return <CheckCircle2 size={14} />;
+
             case "Running":
                 return <Clock3 size={14} />;
+
             case "Failed":
                 return <CircleAlert size={14} />;
+
             default:
                 return <CircleDashed size={14} />;
         }
@@ -206,7 +201,6 @@ function History() {
 
                 {/* Search */}
                 <div className="history-toolbar">
-
                     <div className="history-search">
                         <Search size={18} />
                         <input
@@ -216,7 +210,6 @@ function History() {
                             onChange={(e) => setSearch(e.target.value)}
                         />
                     </div>
-
                 </div>
 
                 {/* Filters */}
@@ -229,8 +222,11 @@ function History() {
                             onClick={() => setActiveFilter(filter)}
                         >
                             {filter}
+
                             {filter === "All" && (
-                                <span className="filter-count">{tasks.length}</span>
+                                <span className="filter-count">
+                                    {tasks.length}
+                                </span>
                             )}
                         </button>
                     ))}
@@ -251,11 +247,35 @@ function History() {
                         </thead>
 
                         <tbody>
-                            {filteredTasks.length > 0 ? (
+                            {loading ? (
+                                <tr>
+                                    <td colSpan="6">
+                                        <div className="history-empty">
+                                            <Clock3 size={28} />
+                                            <h3>Loading tasks...</h3>
+                                            <p>
+                                                Fetching tasks from the database.
+                                            </p>
+                                        </div>
+                                    </td>
+                                </tr>
+                            ) : error ? (
+                                <tr>
+                                    <td colSpan="6">
+                                        <div className="history-empty">
+                                            <CircleAlert size={28} />
+                                            <h3>Unable to load tasks</h3>
+                                            <p>{error}</p>
+                                        </div>
+                                    </td>
+                                </tr>
+                            ) : filteredTasks.length > 0 ? (
                                 filteredTasks.map((task) => (
                                     <tr key={task.id}>
                                         <td>
-                                            <span className="task-name">{task.name}</span>
+                                            <span className="task-name">
+                                                {task.name}
+                                            </span>
                                         </td>
 
                                         <td>
@@ -268,7 +288,9 @@ function History() {
                                         </td>
 
                                         <td>{task.date}</td>
+
                                         <td>{task.duration}</td>
+
                                         <td>
                                             <span className="history-agent-count">
                                                 <Bot size={15} />
@@ -279,7 +301,9 @@ function History() {
                                         <td>
                                             <button
                                                 className="history-view-button"
-                                                onClick={() => setSelectedTask(task)}
+                                                onClick={() =>
+                                                    setSelectedTask(task)
+                                                }
                                                 aria-label={`View ${task.name}`}
                                             >
                                                 <Eye size={16} />
@@ -295,7 +319,8 @@ function History() {
                                             <Search size={28} />
                                             <h3>No tasks found</h3>
                                             <p>
-                                                Try changing your search or selecting another filter.
+                                                Try changing your search or
+                                                selecting another filter.
                                             </p>
                                         </div>
                                     </td>
@@ -319,7 +344,9 @@ function History() {
                     >
                         <div className="history-modal-header">
                             <div>
-                                <span className="page-eyebrow">TASK DETAILS</span>
+                                <span className="page-eyebrow">
+                                    TASK DETAILS
+                                </span>
                                 <h2>{selectedTask.name}</h2>
                             </div>
 
@@ -335,7 +362,10 @@ function History() {
                         <div className="history-modal-body">
 
                             <div className="history-detail-status">
-                                <span className="detail-label">Current Status</span>
+                                <span className="detail-label">
+                                    Current Status
+                                </span>
+
                                 <span
                                     className={`task-status ${selectedTask.status.toLowerCase()}`}
                                 >
@@ -349,30 +379,36 @@ function History() {
                                     <FileText size={16} />
                                     Task Description
                                 </h4>
+
                                 <p>{selectedTask.description}</p>
                             </div>
 
                             <div className="history-detail-grid">
+
                                 <div>
                                     <span>
-                                        <CalendarDays size={15} /> Created Date
+                                        <CalendarDays size={15} />
+                                        Created Date
                                     </span>
                                     <strong>{selectedTask.date}</strong>
                                 </div>
 
                                 <div>
                                     <span>
-                                        <Clock3 size={15} /> Duration
+                                        <Clock3 size={15} />
+                                        Duration
                                     </span>
                                     <strong>{selectedTask.duration}</strong>
                                 </div>
 
                                 <div>
                                     <span>
-                                        <Bot size={15} /> Total Agents
+                                        <Bot size={15} />
+                                        Total Agents
                                     </span>
                                     <strong>{selectedTask.agents}</strong>
                                 </div>
+
                             </div>
 
                             <div className="history-agent-list">
@@ -380,7 +416,10 @@ function History() {
 
                                 {selectedTask.agentNames.length > 0 ? (
                                     selectedTask.agentNames.map((agent) => (
-                                        <div className="history-agent-item" key={agent}>
+                                        <div
+                                            className="history-agent-item"
+                                            key={agent}
+                                        >
                                             <div className="history-agent-small-icon">
                                                 <Bot size={16} />
                                             </div>
