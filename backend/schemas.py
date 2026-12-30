@@ -1,7 +1,5 @@
-
 from pydantic import BaseModel
 from datetime import datetime
-from typing import Optional
 from typing import Optional, Literal
 
 # Data received from frontend
@@ -28,3 +26,27 @@ class TaskStatusUpdate(BaseModel):
         "completed",
         "failed"
     ]
+# Agent Result schemas
+
+class AgentResultCreate(BaseModel):
+    task_id: int
+    agent_name: str
+    result: Optional[str] = None
+    status: Literal[
+        "pending",
+        "in_progress",
+        "completed",
+        "failed"
+    ] = "pending"
+
+
+class AgentResultResponse(BaseModel):
+    id: int
+    task_id: int
+    agent_name: str
+    result: Optional[str] = None
+    status: str
+    created_at: Optional[datetime] = None
+
+    class Config:
+        from_attributes = True
